@@ -1,17 +1,20 @@
 import { useRouter } from 'expo-router';
 import { useMemo } from 'react';
-import { FlatList, Pressable, StyleSheet, View } from 'react-native';
+import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { PlayerRow } from '@/components/PlayerRow';
 import { EmptyState, Screen } from '@/components/ui';
+import { currentMeetup } from '@/domain/meetups';
 import type { ChatMessage } from '@/domain/types';
-import { formatAgo } from '@/lib/time';
+import { formatAgo, formatClock, formatDay } from '@/lib/time';
+import { useNow } from '@/lib/useNow';
 import { useSquad } from '@/state/SquadContext';
-import { colors } from '@/theme';
+import { accentText, colors } from '@/theme';
 
 export default function ChatListScreen() {
   const router = useRouter();
-  const { matches, messages, playersById } = useSquad().state;
+  const { matches, meetups, messages, playersById } = useSquad().state;
+  const now = useNow();
 
   const chats = useMemo(() => {
     const lastByMatch = new Map<string, ChatMessage>();
@@ -37,6 +40,8 @@ export default function ChatListScreen() {
         renderItem={({ item: { match, last, sortKey } }) => {
           const player = playersById[match.playerId];
           if (!player) return null;
+          const meetup = currentMeetup(meetups, match.id, now);
+          const showMeetup = meetup?.status === 'accepted' || meetup?.status === 'pending';
           const preview = last ? `${last.sender === 'me' ? 'Du: ' : ''}${last.text}` : 'Neues Match, sag kurz Hallo.';
           return (
             <Pressable
@@ -45,7 +50,14 @@ export default function ChatListScreen() {
               accessibilityRole="button"
               accessibilityLabel={`Chat mit ${match.epicName} öffnen`}
             >
-              <PlayerRow player={player} title={match.epicName} subtitle={preview} meta={formatAgo(sortKey)} />
+              <PlayerRow player={player} title={match.epicName} subtitle={preview} meta={formatAgo(sortKey, now)}>
+                {meetup && showMeetup && (
+                  <Text style={[styles.meetup, meetup.status === 'accepted' && styles.accepted]}>
+                    {meetup.status === 'accepted' ? 'Verabredet' : 'Vorschlag'}: {formatDay(meetup.startsAt, now)},{' '}
+                    {formatClock(meetup.startsAt)} Uhr
+                  </Text>
+                )}
+              </PlayerRow>
             </Pressable>
           );
         }}
@@ -59,5 +71,7 @@ const Separator = () => <View style={styles.separator} />;
 const styles = StyleSheet.create({
   list: { flexGrow: 1, paddingHorizontal: 20 },
   separator: { height: 1, backgroundColor: colors.surface },
+  meetup: { color: accentText, fontSize: 13, fontWeight: '600' },
+  accepted: { color: colors.success },
   pressed: { opacity: 0.6 },
 });

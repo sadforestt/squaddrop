@@ -1,15 +1,19 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { FlatList, KeyboardAvoidingView, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CopyEpicName } from '@/components/CopyEpicName';
+import { MeetupCard } from '@/components/MeetupCard';
+import { MeetupSheet } from '@/components/MeetupSheet';
 import { SafetySheet } from '@/components/SafetySheet';
 import { Avatar, Button, EmptyState } from '@/components/ui';
+import { chatPause, currentMeetup } from '@/domain/meetups';
 import { playerName } from '@/domain/types';
 import { formatClock } from '@/lib/time';
 import { useKeyboardVisible } from '@/lib/useKeyboardVisible';
+import { useNow } from '@/lib/useNow';
 import { useSquad } from '@/state/SquadContext';
 import { colors } from '@/theme';
 
@@ -20,6 +24,8 @@ export default function ChatScreen() {
   const keyboardVisible = useKeyboardVisible();
   const { state, actions } = useSquad();
   const [draft, setDraft] = useState('');
+  const now = useNow();
+  const [meetupOpen, setMeetupOpen] = useState(false);
   const [safetyOpen, setSafetyOpen] = useState(false);
 
   const match = state.matches.find((entry) => entry.id === id);
@@ -29,6 +35,9 @@ export default function ChatScreen() {
     () => state.messages.filter((message) => message.matchId === id).reverse(),
     [state.messages, id],
   );
+
+  // Ob der andere inzwischen verplant ist, meldet der Server nicht von sich aus.
+  useEffect(() => actions.refresh(), [actions, meetupOpen]);
 
   const goBack = () => (router.canGoBack() ? router.back() : router.replace('/chat'));
 
@@ -44,6 +53,8 @@ export default function ChatScreen() {
     );
   }
 
+  const meetup = currentMeetup(state.meetups, match.id, now);
+  const pause = chatPause(state.meetups, match, now);
   const text = draft.trim();
   const send = async () => {
     if (!text) return;
@@ -79,6 +90,11 @@ export default function ChatScreen() {
           </Pressable>
         </View>
         <CopyEpicName epicName={match.epicName} />
+        {meetup ? (
+          <MeetupCard meetup={meetup} now={now} onPropose={() => setMeetupOpen(true)} />
+        ) : (
+          <Button compact variant="secondary" icon="calendar-outline" label="Verabreden" onPress={() => setMeetupOpen(true)} />
+        )}
       </View>
 
       {messages.length === 0 ? (
@@ -102,27 +118,38 @@ export default function ChatScreen() {
         />
       )}
 
-      <View style={[styles.composer, { paddingBottom: (keyboardVisible ? 0 : insets.bottom) + 10 }]}>
-        <TextInput
-          value={draft}
-          onChangeText={setDraft}
-          placeholder="Nachricht schreiben"
-          placeholderTextColor={colors.textMuted}
-          style={styles.input}
-          multiline
-          maxLength={500}
-          accessibilityLabel="Nachricht"
-        />
-        <Pressable
-          onPress={() => void send()}
-          disabled={!text}
-          style={({ pressed }) => [styles.send, pressed && styles.pressed, !text && styles.disabled]}
-          accessibilityRole="button"
-          accessibilityLabel="Senden"
-        >
-          <Ionicons name="send" size={20} color={colors.text} />
-        </Pressable>
-      </View>
+      {pause ? (
+        <View style={[styles.paused, { paddingBottom: insets.bottom + 16 }]}>
+          <Ionicons name="game-controller" size={22} color={colors.textMuted} />
+          <Text style={styles.pausedText}>
+            {pause.who === 'me' ? 'Du spielst gerade mit jemand anderem.' : `${match.epicName} spielt gerade.`} Schreiben
+            geht wieder ab {formatClock(pause.until)} Uhr.
+          </Text>
+        </View>
+      ) : (
+        <View style={[styles.composer, { paddingBottom: (keyboardVisible ? 0 : insets.bottom) + 10 }]}>
+          <TextInput
+            value={draft}
+            onChangeText={setDraft}
+            placeholder="Nachricht schreiben"
+            placeholderTextColor={colors.textMuted}
+            style={styles.input}
+            multiline
+            maxLength={500}
+            accessibilityLabel="Nachricht"
+          />
+          <Pressable
+            onPress={() => void send()}
+            disabled={!text}
+            style={({ pressed }) => [styles.send, pressed && styles.pressed, !text && styles.disabled]}
+            accessibilityRole="button"
+            accessibilityLabel="Senden"
+          >
+            <Ionicons name="send" size={20} color={colors.text} />
+          </Pressable>
+        </View>
+      )}
+      <MeetupSheet visible={meetupOpen} match={match} onClose={() => setMeetupOpen(false)} />
       <SafetySheet visible={safetyOpen} player={player} onClose={() => setSafetyOpen(false)} onBlocked={goBack} />
     </KeyboardAvoidingView>
   );
@@ -144,6 +171,8 @@ const styles = StyleSheet.create({
   messageText: { color: colors.text, fontSize: 16, lineHeight: 22 },
   time: { color: colors.textMuted, fontSize: 12, alignSelf: 'flex-end' },
   timeMine: { color: '#E4DBFF' },
+  paused: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 20, paddingTop: 16, borderTopWidth: 1, borderTopColor: colors.surface },
+  pausedText: { flex: 1, color: colors.textMuted, fontSize: 14, lineHeight: 20 },
   composer: { flexDirection: 'row', alignItems: 'flex-end', gap: 10, paddingHorizontal: 16, paddingTop: 10, borderTopWidth: 1, borderTopColor: colors.surface },
   input: { flex: 1, minHeight: 46, maxHeight: 120, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 12, borderRadius: 23, backgroundColor: colors.surface, color: colors.text, fontSize: 16 },
   send: { width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.purple },

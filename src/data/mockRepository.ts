@@ -1,6 +1,7 @@
 import {
   createMockIncoming,
   createMockMatches,
+  createMockMeetups,
   createMockMessages,
   mockDeckIds,
   mockEpicNames,
@@ -18,7 +19,7 @@ function createMatch(request: SquadRequest): Match {
   const epicName = mockEpicNames[request.playerId];
   if (!epicName) throw new Error(`Kein Epic-Name für ${request.playerId}`);
   // Feste ID pro Spieler, damit doppeltes Annehmen kein zweites Match erzeugt.
-  return { id: `match-${request.playerId}`, playerId: request.playerId, epicName, createdAt: Date.now() };
+  return { id: `match-${request.playerId}`, playerId: request.playerId, epicName, partnerBusy: [], createdAt: Date.now() };
 }
 
 export const mockRepository: SquadRepository = {
@@ -33,6 +34,7 @@ export const mockRepository: SquadRepository = {
       sent: [],
       matches: createMockMatches(),
       messages: createMockMessages(),
+      meetups: createMockMeetups(),
     };
   },
   async sendRequest(playerId) {
@@ -50,6 +52,18 @@ export const mockRepository: SquadRepository = {
   async declineRequest() {},
   async sendMessage(matchId, text) {
     return { id: nextId('msg'), matchId, sender: 'me', text, createdAt: Date.now() };
+  },
+  async proposeMeetup(matchId, slot) {
+    return { id: nextId('meetup'), matchId, proposer: 'me', status: 'pending', ...slot, createdAt: Date.now() };
+  },
+  async respondMeetup(meetup, accept) {
+    return { ...meetup, status: accept ? 'accepted' : 'declined' };
+  },
+  async cancelMeetup(meetup) {
+    return { ...meetup, status: meetup.status === 'accepted' ? 'cancelled' : 'withdrawn' };
+  },
+  async simulateMeetupAcceptance(meetup) {
+    return { ...meetup, status: 'accepted' };
   },
   async saveProfile(profile) {
     return profile;

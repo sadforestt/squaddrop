@@ -7,12 +7,21 @@ import type { SquadState } from './squadReducer';
 import { useToast } from './ToastContext';
 
 import { repository } from '@/data';
+import { RejectedError } from '@/data/repository';
+import type { RejectionReason } from '@/data/repository';
 import { playerName } from '@/domain/types';
-import type { Match, ReportReason, SquadRequest, SwipeDirection, UserProfile } from '@/domain/types';
+import type { Match, Meetup, ReportReason, SquadRequest, SwipeDirection, TimeSlot, UserProfile } from '@/domain/types';
 
 /** Ab so wenigen Karten wird das Deck nachgeladen. */
 const DECK_LOW = 5;
 const GENERIC_ERROR = 'Das hat nicht geklappt. Versuch es noch mal.';
+
+const REJECTION_TEXT: Record<RejectionReason, string> = {
+  slot_taken: 'Zu der Zeit ist einer von euch schon verabredet.',
+  chat_paused: 'Der Chat ist pausiert, einer von euch spielt gerade.',
+  invalid_time: 'Diese Uhrzeit geht nicht mehr. Such eine andere aus.',
+  meetup_unavailable: 'Der Vorschlag ist nicht mehr aktuell.',
+};
 
 function errorMessage(error: unknown): string {
   if (typeof error === 'object' && error !== null && 'message' in error) return String(error.message);
@@ -21,6 +30,8 @@ function errorMessage(error: unknown): string {
 
 interface SquadActions {
   reload: () => Promise<void>;
+  /** Holt den neuesten Stand. In der Demo gibt es keinen, da passiert nichts. */
+  refresh: () => void;
   swipe: (playerId: string, direction: SwipeDirection) => Promise<void>;
   undoSwipe: () => Promise<void>;
   restoreSkipped: () => Promise<void>;
@@ -31,6 +42,11 @@ interface SquadActions {
   reportPlayer: (playerId: string, reason: ReportReason) => Promise<void>;
   blockPlayer: (playerId: string) => Promise<void>;
   sendMessage: (matchId: string, text: string) => Promise<boolean>;
+  proposeMeetup: (matchId: string, slot: TimeSlot) => Promise<void>;
+  respondMeetup: (meetup: Meetup, accept: boolean) => Promise<void>;
+  cancelMeetup: (meetup: Meetup) => Promise<void>;
+  /** Nur in der Demo vorhanden. */
+  simulateMeetupAcceptance?: (meetup: Meetup) => Promise<void>;
   saveProfile: (profile: UserProfile) => Promise<void>;
   dismissMatch: () => void;
 }
@@ -60,21 +76,6 @@ export function SquadProvider({ children }: PropsWithChildren) {
   const sync = useRef({ running: false, again: false });
   /** Verhindert doppelte Aufrufe bei schnellem Doppeltippen. */
   const busyKeys = useRef(new Set<string>());
-
-  const runOnce = useCallback(
-    async (key: string, task: () => Promise<void>) => {
-      if (busyKeys.current.has(key)) return;
-      busyKeys.current.add(key);
-      try {
-        await task();
-      } catch {
-        showToast(GENERIC_ERROR, 'error');
-      } finally {
-        busyKeys.current.delete(key);
-      }
-    },
-    [showToast],
-  );
 
   const reload = useCallback(async () => {
     // Immer nur ein Abgleich gleichzeitig. Kommt währenddessen etwas Neues, läuft danach noch einer.
@@ -106,6 +107,34 @@ export function SquadProvider({ children }: PropsWithChildren) {
     }
   }, []);
 
+  const handleError = useCallback(
+    (error: unknown, fallback: string) => {
+      if (error instanceof RejectedError) {
+        showToast(REJECTION_TEXT[error.reason], 'error');
+        // Der Server wusste mehr als wir, also den Stand auffrischen.
+        void reload();
+      } else {
+        showToast(fallback, 'error');
+      }
+    },
+    [reload, showToast],
+  );
+
+  const runOnce = useCallback(
+    async (key: string, task: () => Promise<void>) => {
+      if (busyKeys.current.has(key)) return;
+      busyKeys.current.add(key);
+      try {
+        await task();
+      } catch (error) {
+        handleError(error, GENERIC_ERROR);
+      } finally {
+        busyKeys.current.delete(key);
+      }
+    },
+    [handleError],
+  );
+
   useEffect(() => {
     void reload();
     const unsubscribe = repository.subscribe(() => void reload());
@@ -121,6 +150,12 @@ export function SquadProvider({ children }: PropsWithChildren) {
 
   const actions = useMemo<SquadActions>(() => {
     const simulate = repository.simulateAcceptance;
+    const simulateMeetup = repository.simulateMeetupAcceptance;
+    const changeMeetup = (key: string, task: () => Promise<Meetup>, done: string) =>
+      runOnce(key, async () => {
+        dispatch({ type: 'meetupChanged', meetup: await task() });
+        showToast(done, 'success');
+      });
     const openMatch = (match: Match) => {
       dispatch({ type: 'matched', match });
       setNewMatch(match);
@@ -128,6 +163,10 @@ export function SquadProvider({ children }: PropsWithChildren) {
 
     return {
       reload,
+
+      refresh() {
+        if (!repository.isDemo) void reload();
+      },
 
       async swipe(playerId, direction) {
         const player = stateRef.current.playersById[playerId];
@@ -216,11 +255,28 @@ export function SquadProvider({ children }: PropsWithChildren) {
           const message = await repository.sendMessage(matchId, text);
           dispatch({ type: 'messageSent', message });
           return true;
-        } catch {
-          showToast('Nachricht wurde nicht gesendet.', 'error');
+        } catch (error) {
+          handleError(error, 'Nachricht wurde nicht gesendet.');
           return false;
         }
       },
+
+      proposeMeetup: (matchId, slot) =>
+        changeMeetup(`meetup-${matchId}`, () => repository.proposeMeetup(matchId, slot), 'Vorschlag gesendet.'),
+      respondMeetup: (meetup, accept) =>
+        changeMeetup(
+          meetup.id,
+          () => repository.respondMeetup(meetup, accept),
+          accept ? 'Abgemacht! Die Zeit ist für euch reserviert.' : 'Vorschlag abgelehnt.',
+        ),
+      cancelMeetup: (meetup) =>
+        changeMeetup(
+          meetup.id,
+          () => repository.cancelMeetup(meetup),
+          meetup.status === 'accepted' ? 'Verabredung abgesagt.' : 'Vorschlag zurückgenommen.',
+        ),
+      simulateMeetupAcceptance:
+        simulateMeetup && ((meetup) => changeMeetup(meetup.id, () => simulateMeetup(meetup), 'Vorschlag angenommen.')),
 
       saveProfile: (profile) =>
         runOnce('profile', async () => {
@@ -230,7 +286,7 @@ export function SquadProvider({ children }: PropsWithChildren) {
 
       dismissMatch: () => setNewMatch(null),
     };
-  }, [reload, runOnce, showToast]);
+  }, [handleError, reload, runOnce, showToast]);
 
   const value = useMemo(() => ({ state, newMatch, actions }), [state, newMatch, actions]);
   return <SquadContext.Provider value={value}>{children}</SquadContext.Provider>;

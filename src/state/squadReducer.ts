@@ -1,7 +1,9 @@
+import { overlaps } from '@/domain/meetups';
 import type { SquadSnapshot } from '@/data/repository';
 import type {
   ChatMessage,
   Match,
+  Meetup,
   Player,
   SquadRequest,
   SwipeDirection,
@@ -28,6 +30,7 @@ export interface SquadState {
   sent: SquadRequest[];
   matches: Match[];
   messages: ChatMessage[];
+  meetups: Meetup[];
 }
 
 export type SquadAction =
@@ -42,6 +45,7 @@ export type SquadAction =
   | { type: 'requestDeclined'; requestId: string }
   | { type: 'matched'; match: Match }
   | { type: 'messageSent'; message: ChatMessage }
+  | { type: 'meetupChanged'; meetup: Meetup }
   | { type: 'profileSaved'; profile: UserProfile }
   | { type: 'skippedRestored' }
   | { type: 'blocked'; playerId: string };
@@ -58,6 +62,7 @@ export const initialSquadState: SquadState = {
   sent: [],
   matches: [],
   messages: [],
+  meetups: [],
 };
 
 export function squadReducer(state: SquadState, action: SquadAction): SquadState {
@@ -139,6 +144,20 @@ export function squadReducer(state: SquadState, action: SquadAction): SquadState
         ...state,
         messages: [...state.messages.filter(({ id }) => id !== action.message.id), action.message],
       };
+    case 'meetupChanged': {
+      const { meetup } = action;
+      const others = state.meetups
+        .filter(({ id }) => id !== meetup.id)
+        // Ein neuer Vorschlag ersetzt den offenen im selben Chat.
+        .filter(({ matchId, status }) => !(meetup.status === 'pending' && matchId === meetup.matchId && status === 'pending'))
+        // Eine Zusage erledigt offene Vorschläge für dieselbe Zeit.
+        .map((other) =>
+          meetup.status === 'accepted' && other.status === 'pending' && overlaps(other, meetup)
+            ? { ...other, status: 'taken' as const }
+            : other,
+        );
+      return { ...state, meetups: meetup.status === 'withdrawn' ? others : [...others, meetup] };
+    }
     case 'profileSaved':
       return { ...state, profile: action.profile };
     case 'skippedRestored': {
@@ -160,6 +179,7 @@ export function squadReducer(state: SquadState, action: SquadAction): SquadState
         sent: state.sent.filter(isOther),
         matches,
         messages: state.messages.filter(({ matchId }) => matches.some(({ id }) => id === matchId)),
+        meetups: state.meetups.filter(({ matchId }) => matches.some(({ id }) => id === matchId)),
       };
     }
   }

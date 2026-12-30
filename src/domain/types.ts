@@ -46,10 +46,17 @@ export interface SquadRequest {
   createdAt: number;
 }
 
+export interface TimeSlot {
+  startsAt: number;
+  endsAt: number;
+}
+
 export interface Match {
   id: string;
   playerId: string;
   epicName: string;
+  /** Wann der andere mit jemand anderem verabredet ist. Mit wem, erfährt man nicht. */
+  partnerBusy: TimeSlot[];
   createdAt: number;
 }
 
@@ -58,6 +65,17 @@ export interface ChatMessage {
   matchId: string;
   sender: 'me' | 'them';
   text: string;
+  createdAt: number;
+}
+
+/** `cancelled`: zugesagt und dann abgesagt. `taken`: Die Zeit ging an eine andere Verabredung. */
+export type MeetupStatus = 'pending' | 'accepted' | 'declined' | 'cancelled' | 'taken' | 'withdrawn';
+
+export interface Meetup extends TimeSlot {
+  id: string;
+  matchId: string;
+  proposer: 'me' | 'them';
+  status: MeetupStatus;
   createdAt: number;
 }
 
