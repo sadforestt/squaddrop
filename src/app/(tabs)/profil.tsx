@@ -3,16 +3,25 @@ import { useState } from 'react';
 import type { ComponentProps } from 'react';
 import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
+import { SafetySheet } from '@/components/SafetySheet';
 import { Button, Field, Screen, SingleChoice } from '@/components/ui';
-import { AGE_GROUPS, BUILD_MODES, PLATFORMS, PLAY_STYLES, SQUAD_SIZES } from '@/domain/types';
+import {
+  AGE_GROUPS,
+  BUILD_MODES,
+  EPIC_NAME_MAX,
+  EPIC_NAME_MIN,
+  PLATFORMS,
+  PLAY_STYLES,
+  REGIONS,
+  SQUAD_SIZES,
+} from '@/domain/types';
 import type { UserProfile } from '@/domain/types';
 import { useSquad } from '@/state/SquadContext';
-import { useToast } from '@/state/ToastContext';
 import { colors } from '@/theme';
 
-const EPIC_NAME_MIN = 3;
-const EPIC_NAME_MAX = 16;
 const BIO_MAX = 140;
+const TIMES_MAX = 60;
+const MIC_OPTIONS = ['an', 'aus'] as const;
 
 export default function ProfileScreen() {
   const { profile } = useSquad().state;
@@ -27,11 +36,11 @@ export default function ProfileScreen() {
 
 function ProfileForm({ saved }: { saved: UserProfile }) {
   const { actions } = useSquad();
-  const showToast = useToast();
+  const [safetyOpen, setSafetyOpen] = useState(false);
   const [draft, setDraft] = useState(saved);
   const patch = (changes: Partial<UserProfile>) => setDraft((current) => ({ ...current, ...changes }));
 
-  const cleaned: UserProfile = { ...draft, epicName: draft.epicName.trim(), bio: draft.bio.trim() };
+  const cleaned: UserProfile = { ...draft, epicName: draft.epicName.trim(), activeTimes: draft.activeTimes.trim(), bio: draft.bio.trim() };
   const nameTooShort = cleaned.epicName.length < EPIC_NAME_MIN;
   const changed = (Object.keys(cleaned) as (keyof UserProfile)[]).some((key) => cleaned[key] !== saved[key]);
 
@@ -63,8 +72,27 @@ function ProfileForm({ saved }: { saved: UserProfile }) {
       <SingleChoice label="Plattform" options={PLATFORMS} value={draft.platform} onChange={(platform) => patch({ platform })} />
       <SingleChoice label="Teamgröße" options={SQUAD_SIZES} value={draft.squadSize} onChange={(squadSize) => patch({ squadSize })} />
       <SingleChoice label="Bevorzugter Modus" options={BUILD_MODES} value={draft.buildMode} onChange={(buildMode) => patch({ buildMode })} />
+      <SingleChoice label="Region" options={REGIONS} value={draft.region} onChange={(region) => patch({ region })} />
+      <SingleChoice
+        label="Mikrofon"
+        options={MIC_OPTIONS}
+        value={draft.hasMic ? 'an' : 'aus'}
+        onChange={(mic) => patch({ hasMic: mic === 'an' })}
+        format={(mic) => (mic === 'an' ? 'Mikro an' : 'Kein Mikro')}
+      />
       <SingleChoice label="Spielstil" options={PLAY_STYLES} value={draft.playStyle} onChange={(playStyle) => patch({ playStyle })} />
       <SingleChoice label="Altersgruppe" options={AGE_GROUPS} value={draft.ageGroup} onChange={(ageGroup) => patch({ ageGroup })} />
+      <Field label="Online">
+        <TextInput
+          value={draft.activeTimes}
+          onChangeText={(activeTimes) => patch({ activeTimes })}
+          placeholder="z. B. werktags ab 20 Uhr"
+          placeholderTextColor={colors.textMuted}
+          style={styles.input}
+          maxLength={TIMES_MAX}
+          accessibilityLabel="Online-Zeiten"
+        />
+      </Field>
       <Field label="Bio">
         <TextInput
           value={draft.bio}
@@ -87,9 +115,11 @@ function ProfileForm({ saved }: { saved: UserProfile }) {
         <Text style={styles.sectionTitle} accessibilityRole="header">
           Sicherheit
         </Text>
-        <SafetyRow icon="flag-outline" label="Nutzer melden" onPress={() => showToast('Melden geht erst, wenn das Backend da ist.')} />
-        <SafetyRow icon="ban-outline" label="Nutzer blockieren" onPress={() => showToast('Blockieren geht erst, wenn das Backend da ist.')} />
+        <SafetyRow icon="flag-outline" label="Nutzer melden" onPress={() => setSafetyOpen(true)} />
+        <SafetyRow icon="ban-outline" label="Nutzer blockieren" onPress={() => setSafetyOpen(true)} />
       </View>
+
+      <SafetySheet visible={safetyOpen} onClose={() => setSafetyOpen(false)} />
 
       <Text style={styles.disclaimer}>
         SquadDrop ist ein inoffizielles Fanprojekt und hat nichts mit Epic Games zu tun. Fortnite ist eine Marke von
@@ -104,7 +134,7 @@ function SafetyRow({ icon, label, onPress }: { icon: ComponentProps<typeof Ionic
     <Pressable onPress={onPress} style={({ pressed }) => [styles.safetyRow, pressed && styles.pressed]} accessibilityRole="button">
       <Ionicons name={icon} size={20} color="#F87171" />
       <Text style={styles.safetyLabel}>{label}</Text>
-      <Text style={styles.hint}>Bald</Text>
+      <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
     </Pressable>
   );
 }

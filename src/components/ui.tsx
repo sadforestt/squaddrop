@@ -49,6 +49,7 @@ export function Button({ label, onPress, variant = 'primary', icon, disabled, co
       disabled={disabled}
       style={({ pressed }) => [styles.button, pressed && styles.pressed, disabled && styles.disabled, style]}
       accessibilityRole="button"
+      accessibilityLabel={label}
     >
       {variant === 'primary' ? (
         <LinearGradient colors={accentGradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={inner}>

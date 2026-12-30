@@ -1,14 +1,13 @@
 import { useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import Animated, { SlideInDown } from 'react-native-reanimated';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Pressable, ScrollView, StyleSheet, Text } from 'react-native';
 
+import { BottomSheet, SheetHeader } from './BottomSheet';
 import { Button, MultiChoice, SingleChoice } from './ui';
 
 import { countActiveFilters, EMPTY_FILTERS, matchesFilters } from '@/domain/filters';
 import { BUILD_MODES, PLATFORMS, SQUAD_SIZES } from '@/domain/types';
 import type { DeckFilters, MicFilter, Player } from '@/domain/types';
-import { accentText, colors } from '@/theme';
+import { accentText } from '@/theme';
 
 const MIC_LABELS: Record<MicFilter, string> = { egal: 'Egal', mit: 'Mit Mikro', ohne: 'Ohne Mikro' };
 const MIC_OPTIONS = ['egal', 'mit', 'ohne'] as const;
@@ -24,45 +23,29 @@ interface Props {
 
 export function FilterSheet({ visible, onClose, ...rest }: Props) {
   return (
-    <Modal
-      visible={visible}
-      transparent
-      animationType="fade"
-      onRequestClose={onClose}
-      statusBarTranslucent
-      navigationBarTranslucent
-    >
-      <View style={styles.root}>
-        <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Filter schließen" />
-        {/* Wird bei jedem Öffnen neu aufgebaut, der Entwurf startet also bei den aktiven Filtern. */}
-        {visible && <SheetContent {...rest} />}
-      </View>
-    </Modal>
+    <BottomSheet visible={visible} onClose={onClose}>
+      <FilterForm {...rest} />
+    </BottomSheet>
   );
 }
 
-function SheetContent({ filters, players, onApply }: Omit<Props, 'visible' | 'onClose'>) {
-  const insets = useSafeAreaInsets();
+function FilterForm({ filters, players, onApply }: Omit<Props, 'visible' | 'onClose'>) {
   const [draft, setDraft] = useState(filters);
   const patch = (changes: Partial<DeckFilters>) => setDraft((current) => ({ ...current, ...changes }));
   const hits = players.filter((player) => matchesFilters(player, draft)).length;
 
   return (
-    <Animated.View
-      entering={SlideInDown.duration(260)}
-      style={[styles.sheet, { paddingBottom: insets.bottom + 16 }]}
-      accessibilityViewIsModal
-    >
-      <View style={styles.header}>
-        <Text style={styles.title} accessibilityRole="header">
-          Filter
-        </Text>
-        {countActiveFilters(draft) > 0 && (
-          <Pressable onPress={() => setDraft(EMPTY_FILTERS)} hitSlop={12} accessibilityRole="button">
-            <Text style={styles.reset}>Zurücksetzen</Text>
-          </Pressable>
-        )}
-      </View>
+    <>
+      <SheetHeader
+        title="Filter"
+        action={
+          countActiveFilters(draft) > 0 && (
+            <Pressable onPress={() => setDraft(EMPTY_FILTERS)} hitSlop={12} accessibilityRole="button">
+              <Text style={styles.reset}>Zurücksetzen</Text>
+            </Pressable>
+          )
+        }
+      />
       <ScrollView contentContainerStyle={styles.fields} style={styles.scroll}>
         <MultiChoice
           label="Teamgröße"
@@ -91,26 +74,12 @@ function SheetContent({ filters, players, onApply }: Omit<Props, 'visible' | 'on
         />
       </ScrollView>
       <Button label={`${hits} Spieler anzeigen`} onPress={() => onApply(draft)} />
-    </Animated.View>
+    </>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, justifyContent: 'flex-end' },
-  backdrop: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(2,6,23,0.65)' },
-  sheet: {
-    maxHeight: '88%',
-    padding: 20,
-    gap: 20,
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    backgroundColor: colors.background,
-    borderTopWidth: 1,
-    borderColor: colors.border,
-  },
   scroll: { flexGrow: 0 },
-  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  title: { color: colors.text, fontSize: 22, fontWeight: '800' },
   reset: { color: accentText, fontSize: 15, fontWeight: '600' },
   fields: { gap: 20 },
 });

@@ -1,4 +1,4 @@
-import type { ChatMessage, Match, Player, SquadRequest, UserProfile } from '@/domain/types';
+import type { ChatMessage, Match, Meetup, Player, SquadRequest, UserProfile } from '@/domain/types';
 
 const MINUTE = 60_000;
 const ago = (minutes: number) => Date.now() - minutes * MINUTE;
@@ -33,7 +33,7 @@ export const createMockIncoming = (): SquadRequest[] => [
 ];
 
 export const createMockMatches = (): Match[] => [
-  { id: 'match-p12', playerId: 'p12', epicName: 'StummerJaeger', createdAt: ago(60 * 26) },
+  { id: 'match-p12', playerId: 'p12', epicName: 'StummerJaeger', partnerBusy: [], createdAt: ago(60 * 26) },
 ];
 
 export const createMockMessages = (): ChatMessage[] => [
@@ -42,12 +42,26 @@ export const createMockMessages = (): ChatMessage[] => [
   { id: 'msg-3', matchId: 'match-p12', sender: 'them', text: 'Top, ich lade dich dann ein.', createdAt: ago(60 * 24) },
 ];
 
+/** Morgen um 17:30 Uhr, damit man das Annehmen gleich ausprobieren kann. */
+export const createMockMeetups = (): Meetup[] => {
+  const start = new Date();
+  start.setDate(start.getDate() + 1);
+  start.setHours(17, 30, 0, 0);
+  const startsAt = start.getTime();
+  return [
+    { id: 'meetup-1', matchId: 'match-p12', proposer: 'them', status: 'pending', startsAt, endsAt: startsAt + 120 * MINUTE, createdAt: ago(5) },
+  ];
+};
+
 export const mockProfile: UserProfile = {
-  epicName: '',
+  epicName: 'DemoFuchs',
   platform: 'PC',
   squadSize: 'Trio',
   buildMode: 'Zero Build',
+  region: 'EU',
+  hasMic: true,
   playStyle: 'Entspannt',
   ageGroup: '21–24',
+  activeTimes: '',
   bio: '',
 };

@@ -39,7 +39,7 @@ export default function TabsLayout() {
           <EmptyState
             icon="cloud-offline-outline"
             title="Laden hat nicht geklappt"
-            text="Prüf deine Verbindung und versuch es noch mal."
+            text={(__DEV__ && state.loadError) || 'Prüf deine Verbindung und versuch es noch mal.'}
             action={<Button label="Noch mal versuchen" onPress={actions.reload} />}
           />
         )}

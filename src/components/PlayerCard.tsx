@@ -103,18 +103,18 @@ export const PlayerCard = memo(function PlayerCard({ player }: { player: Player 
           />
         </View>
 
-        <Text
+        {player.bio !== '' && <Text
           style={styles.bio}
           numberOfLines={expanded ? undefined : 2}
           maxFontSizeMultiplier={MAX_FONT_SCALE}
         >
           „{player.bio}“
-        </Text>
+        </Text>}
 
         {expanded && (
           <View style={styles.details}>
             <Detail label="Spielstil" value={player.playStyle} />
-            <Detail label="Online" value={player.activeTimes} />
+            {player.activeTimes !== '' && <Detail label="Online" value={player.activeTimes} />}
           </View>
         )}
       </LinearGradient>
