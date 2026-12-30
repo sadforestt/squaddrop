@@ -5,10 +5,11 @@ import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { PlayerRow } from '@/components/PlayerRow';
 import { Button, EmptyState, Screen } from '@/components/ui';
-import { playerName } from '@/domain/types';
+import { isProfileComplete, playerName } from '@/domain/types';
 import type { Match, Player, SquadRequest } from '@/domain/types';
 import { formatAgo } from '@/lib/time';
 import { useSquad } from '@/state/SquadContext';
+import { useToast } from '@/state/ToastContext';
 import { colors } from '@/theme';
 
 type TabKey = 'incoming' | 'sent' | 'active';
@@ -19,6 +20,8 @@ const describe = (player: Player) =>
 export default function RequestsScreen() {
   const router = useRouter();
   const { state, actions } = useSquad();
+  const { simulateAcceptance } = actions;
+  const showToast = useToast();
   const [tab, setTab] = useState<TabKey>('incoming');
 
   const tabs: { key: TabKey; label: string; count: number }[] = [
@@ -26,6 +29,15 @@ export default function RequestsScreen() {
     { key: 'sent', label: 'Gesendet', count: state.sent.length },
     { key: 'active', label: 'Aktiv', count: state.matches.length },
   ];
+
+  const accept = (request: SquadRequest) => {
+    if (isProfileComplete(state.profile)) {
+      void actions.acceptRequest(request);
+    } else {
+      showToast('Trag erst deinen Epic-Namen ein.');
+      router.navigate('/profil');
+    }
+  };
 
   const renderIncoming = (request: SquadRequest, player: Player) => (
     <PlayerRow
@@ -36,11 +48,11 @@ export default function RequestsScreen() {
       footer={
         <>
           <Button compact style={styles.grow} variant="secondary" label="Ablehnen" onPress={() => void actions.declineRequest(request)} />
-          <Button compact style={styles.grow} label="Annehmen" onPress={() => void actions.acceptRequest(request)} />
+          <Button compact style={styles.grow} label="Annehmen" onPress={() => accept(request)} />
         </>
       }
     >
-      <Text style={styles.bio}>„{player.bio}“</Text>
+      {player.bio !== '' && <Text style={styles.bio}>„{player.bio}“</Text>}
     </PlayerRow>
   );
 
@@ -53,14 +65,16 @@ export default function RequestsScreen() {
       footer={
         <View style={styles.sentFooter}>
           <Text style={styles.pending}>Wartet auf Antwort</Text>
-          <Pressable
-            onPress={() => void actions.simulateAcceptance(request)}
-            hitSlop={8}
-            style={({ pressed }) => [styles.testButton, pressed && styles.pressed]}
-            accessibilityRole="button"
-          >
-            <Text style={styles.testText}>Test: Annahme simulieren</Text>
-          </Pressable>
+          {simulateAcceptance && (
+            <Pressable
+              onPress={() => void simulateAcceptance(request)}
+              hitSlop={8}
+              style={({ pressed }) => [styles.testButton, pressed && styles.pressed]}
+              accessibilityRole="button"
+            >
+              <Text style={styles.testText}>Test: Annahme simulieren</Text>
+            </Pressable>
+          )}
         </View>
       }
     />

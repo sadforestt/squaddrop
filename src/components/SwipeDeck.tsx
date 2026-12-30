@@ -16,6 +16,8 @@ export interface RestoredCard {
 interface Props {
   players: Player[];
   restored: RestoredCard | null;
+  /** Wie oft eine Karte schon zurückkam, siehe `SquadState.returns`. */
+  returns: Record<string, number>;
   onSwiped: (playerId: string, direction: SwipeDirection) => void;
   ref?: Ref<SwipeCardHandle>;
 }
@@ -24,7 +26,7 @@ interface Props {
  * Zeigt nur die oberste und die nächste Karte. Beide haben den Spieler als Key,
  * dadurch rückt die nächste Karte ohne Neuaufbau (und ohne Flackern) nach oben.
  */
-export function SwipeDeck({ players, restored, onSwiped, ref }: Props) {
+export function SwipeDeck({ players, restored, returns, onSwiped, ref }: Props) {
   const progress = useSharedValue(0);
   const topCard = useRef<SwipeCardHandle>(null);
 
@@ -36,7 +38,7 @@ export function SwipeDeck({ players, restored, onSwiped, ref }: Props) {
     <View style={styles.deck}>
       {players.slice(0, 2).map((player, index) => (
         <SwipeCard
-          key={player.id}
+          key={`${player.id}:${returns[player.id] ?? 0}`}
           ref={index === 0 ? topCard : undefined}
           player={player}
           isTop={index === 0}

@@ -43,11 +43,14 @@ export const createMockMessages = (): ChatMessage[] => [
 ];
 
 export const mockProfile: UserProfile = {
-  epicName: '',
+  epicName: 'DemoFuchs',
   platform: 'PC',
   squadSize: 'Trio',
   buildMode: 'Zero Build',
+  region: 'EU',
+  hasMic: true,
   playStyle: 'Entspannt',
   ageGroup: '21–24',
+  activeTimes: '',
   bio: '',
 };

@@ -10,6 +10,12 @@ export type BuildMode = (typeof BUILD_MODES)[number];
 export const PLAY_STYLES = ['Entspannt', 'Aggressiv', 'Taktisch', 'Kompetitiv'] as const;
 export type PlayStyle = (typeof PLAY_STYLES)[number];
 
+export const REGIONS = ['EU', 'NA-Ost', 'NA-West', 'Brasilien', 'Naher Osten', 'Asien', 'Ozeanien'] as const;
+export type Region = (typeof REGIONS)[number];
+
+export const REPORT_REASONS = ['Beleidigung', 'Belästigung', 'Betrug oder Cheats', 'Unter 18', 'Etwas anderes'] as const;
+export type ReportReason = (typeof REPORT_REASONS)[number];
+
 /** Bewusst nur Volljährige: Die App vermittelt Kontakte zwischen Fremden. */
 export const AGE_GROUPS = ['18–20', '21–24', '25–29', '30+'] as const;
 export type AgeGroup = (typeof AGE_GROUPS)[number];
@@ -26,7 +32,7 @@ export interface Player {
   squadSize: SquadSize;
   buildMode: BuildMode;
   platform: Platform;
-  region: string;
+  region: Region;
   ageGroup: AgeGroup;
   hasMic: boolean;
   playStyle: PlayStyle;
@@ -60,8 +66,11 @@ export interface UserProfile {
   platform: Platform;
   squadSize: SquadSize;
   buildMode: BuildMode;
+  region: Region;
+  hasMic: boolean;
   playStyle: PlayStyle;
   ageGroup: AgeGroup;
+  activeTimes: string;
   bio: string;
 }
 
@@ -78,3 +87,10 @@ export interface DeckFilters {
 export type SwipeDirection = 'left' | 'right';
 
 export const playerName = (player: Player) => `Spieler #${player.tag}`;
+
+export const EPIC_NAME_MIN = 3;
+export const EPIC_NAME_MAX = 16;
+
+/** Ohne Epic-Namen gäbe es beim Match nichts zu zeigen, darum ist er Pflicht. */
+export const isProfileComplete = (profile: UserProfile | null) =>
+  profile !== null && profile.epicName.length >= EPIC_NAME_MIN;

@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -10,12 +11,14 @@ import { SwipeDeck } from '@/components/SwipeDeck';
 import type { RestoredCard } from '@/components/SwipeDeck';
 import { Button, EmptyState } from '@/components/ui';
 import { countActiveFilters, EMPTY_FILTERS, matchesFilters } from '@/domain/filters';
+import { isProfileComplete } from '@/domain/types';
 import type { Player, SwipeDirection } from '@/domain/types';
 import { tapFeedback } from '@/lib/haptics';
 import { useSquad } from '@/state/SquadContext';
 import { colors } from '@/theme';
 
 export default function DiscoverScreen() {
+  const router = useRouter();
   const insets = useSafeAreaInsets();
   const { state, actions } = useSquad();
   const { deckIds, playersById, history } = state;
@@ -53,12 +56,19 @@ export default function DiscoverScreen() {
     void actions.undoSwipe();
   };
 
-  const hasSkipped = history.some((entry) => entry.direction === 'left');
+  const profileReady = isProfileComplete(state.profile);
 
   return (
     <View style={styles.screen}>
-      {visiblePlayers.length > 0 ? (
-        <SwipeDeck ref={deck} players={visiblePlayers} restored={restored} onSwiped={handleSwiped} />
+      {!profileReady ? (
+        <EmptyState
+          icon="person-circle-outline"
+          title="Erst kurz dein Profil"
+          text="Trag deinen Epic-Namen ein, dann geht es los. Andere sehen ihn erst nach einem Match."
+          action={<Button label="Zum Profil" onPress={() => router.navigate('/profil')} />}
+        />
+      ) : visiblePlayers.length > 0 ? (
+        <SwipeDeck ref={deck} players={visiblePlayers} restored={restored} returns={state.returns} onSwiped={handleSwiped} />
       ) : deckPlayers.length > 0 ? (
         <EmptyState
           icon="options-outline"
@@ -72,16 +82,14 @@ export default function DiscoverScreen() {
           title="Du hast alle gesehen"
           text="Schau später noch mal rein oder check deine Anfragen."
           action={
-            hasSkipped ? (
-              <Button
-                label="Test: Übersprungene zurückholen"
-                variant="secondary"
-                onPress={() => {
-                  setRestored(null);
-                  actions.restoreSkipped();
-                }}
-              />
-            ) : undefined
+            <Button
+              label="Übersprungene zurückholen"
+              variant="secondary"
+              onPress={() => {
+                setRestored(null);
+                void actions.restoreSkipped();
+              }}
+            />
           }
         />
       )}
@@ -105,8 +113,8 @@ export default function DiscoverScreen() {
       </View>
 
       <SwipeActionBar
-        canUndo={history.length > 0}
-        canSwipe={visiblePlayers.length > 0}
+        canUndo={profileReady && history.length > 0}
+        canSwipe={profileReady && visiblePlayers.length > 0}
         onUndo={handleUndo}
         onSkip={() => deck.current?.swipe('left')}
         onTeamUp={() => deck.current?.swipe('right')}

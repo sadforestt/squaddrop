@@ -22,6 +22,8 @@ function createMatch(request: SquadRequest): Match {
 }
 
 export const mockRepository: SquadRepository = {
+  isDemo: true,
+  subscribe: () => () => {},
   async loadSnapshot() {
     return {
       profile: mockProfile,
@@ -37,6 +39,11 @@ export const mockRepository: SquadRepository = {
     return { id: nextId('req-out'), playerId, createdAt: Date.now() };
   },
   async withdrawRequest() {},
+  async skipPlayer() {},
+  async undoSkip() {},
+  async restoreSkips() {},
+  async reportPlayer() {},
+  async blockPlayer() {},
   async acceptRequest(request) {
     return createMatch(request);
   },

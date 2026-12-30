@@ -5,6 +5,7 @@ import { FlatList, KeyboardAvoidingView, Pressable, StyleSheet, Text, TextInput,
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CopyEpicName } from '@/components/CopyEpicName';
+import { SafetySheet } from '@/components/SafetySheet';
 import { Avatar, Button, EmptyState } from '@/components/ui';
 import { playerName } from '@/domain/types';
 import { formatClock } from '@/lib/time';
@@ -19,6 +20,7 @@ export default function ChatScreen() {
   const keyboardVisible = useKeyboardVisible();
   const { state, actions } = useSquad();
   const [draft, setDraft] = useState('');
+  const [safetyOpen, setSafetyOpen] = useState(false);
 
   const match = state.matches.find((entry) => entry.id === id);
   const player = match && state.playersById[match.playerId];
@@ -66,6 +68,15 @@ export default function ChatScreen() {
               {player.squadSize} • {player.buildMode} • {player.platform}
             </Text>
           </View>
+          <Pressable
+            onPress={() => setSafetyOpen(true)}
+            hitSlop={8}
+            style={styles.more}
+            accessibilityRole="button"
+            accessibilityLabel="Melden oder blockieren"
+          >
+            <Ionicons name="ellipsis-horizontal" size={22} color={colors.text} />
+          </Pressable>
         </View>
         <CopyEpicName epicName={match.epicName} />
       </View>
@@ -112,6 +123,7 @@ export default function ChatScreen() {
           <Ionicons name="send" size={20} color={colors.text} />
         </Pressable>
       </View>
+      <SafetySheet visible={safetyOpen} player={player} onClose={() => setSafetyOpen(false)} onBlocked={goBack} />
     </KeyboardAvoidingView>
   );
 }
@@ -121,6 +133,7 @@ const styles = StyleSheet.create({
   header: { paddingHorizontal: 16, paddingBottom: 12, gap: 12, borderBottomWidth: 1, borderBottomColor: colors.surface },
   headerRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   back: { width: 36, height: 44, justifyContent: 'center' },
+  more: { width: 40, height: 44, alignItems: 'center', justifyContent: 'center' },
   headerTexts: { flex: 1 },
   title: { color: colors.text, fontSize: 17, fontWeight: '700' },
   subtitle: { color: colors.textMuted, fontSize: 13 },
